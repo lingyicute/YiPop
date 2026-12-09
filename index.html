@@ -2046,7 +2046,7 @@
         } else {
           if (isClassic() && !state.goalHit && state.score >= classicGoal(state.level)) {
             state.goalHit = true;
-            showToast('已达到本关目标，继续冲高分！');
+            showToast('已达到本关目标，继续冲高分!');
           }
           if (state.score > bestScores[state.difficulty]) {
             bestScores[state.difficulty] = state.score; saveBest();
@@ -2127,10 +2127,10 @@
       function showResult(remaining, bonus, isRecord) {
         const config = CONFIGS[state.difficulty];
         const classic = isClassic();
-        const title = remaining === 0 ? '完美清场!' : isRecord ? '新的最高分!' : classic ? '闯关结束' : '本局结束';
+        const title = remaining === 0 ? '完美清场!' : isRecord ? '新的最高分!' : classic ? '闯关结束' : '继续加油!';
         const lead = classic
           ? `没有达到第 ${state.level} 关的目标 ${format(classicGoal(state.level))} 分，这次的无尽挑战到此结束。`
-          : remaining === 0 ? '所有星星都被消除了，额外获得清场奖励。' : '棋盘上已经没有可以相连消除的星星。';
+          : remaining === 0 ? '所有星星都被消除了，额外获得清场奖励。' : `没有可消除的星星了，最终剩余 ${remaining} 颗。`;
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="m12 2 2.32 5.05L20 7.7l-4.2 3.83L17 17l-5-2.75L7 17l1.2-5.47L4 7.7l5.68-.65L12 2Z"/></svg></div>
           <h2 id="modalTitle">${title}</h2><p class="modal-lead">${lead}</p>
@@ -2370,7 +2370,7 @@
             <div class="rule"><span class="rule-number">3</span><div><strong>星星下落，空列左移</strong><p>消除后，上方星星会落下；整列清空后，右侧各列会向左靠拢。</p></div></div>
             <div class="rule"><span class="rule-number">4</span><div><strong>争取收尾奖励</strong><p>结束时剩余少于 10 颗可获得奖励。剩余越少，奖励越多。</p></div></div>
             <div class="rule"><span class="rule-number">5</span><div><strong>经典无尽</strong><p>10×10 棋盘，无限关卡。第 1 关目标 1000 分，之后每关目标依次多 2000、3000、4000……无路可走时累计得分达标即可晋级，得分会带入下一关。</p></div></div>
-            <div class="rule"><span class="rule-number">6</span><div><strong>竞速</strong><p>限时 90 秒，首次消除时开始计时。计时期间星星会从上方和右侧持续补给，不可撤销，比谁得分更高。</p></div></div>
+            <div class="rule"><span class="rule-number">6</span><div><strong>竞速</strong><p>限时 90 秒，首次消除时开始计时。期间星星会从上方和右侧持续补给，看看谁的最终得分更高。</p></div></div>
           </div>
           <div class="modal-actions"><button class="filled-button" data-action="close">知道了</button></div>
         `);
