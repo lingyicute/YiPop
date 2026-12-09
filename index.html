@@ -470,6 +470,13 @@
       from { opacity: .4; transform: translateY(-22%) scale(.92); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+    /* 竞速补给：新星星从棋盘上方（--sy）或右侧（--sx）飞入自己的格子。 */
+    .tile.is-supplied:not(.is-exploding) { animation: supplyIn .36s var(--ease) both; }
+    @keyframes supplyIn {
+      from { opacity: 0; transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(.9); }
+      45% { opacity: 1; }
+      to { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
     .board.locked .tile { pointer-events: none; }
     .board.shake { animation: boardShake .28s ease; }
     @keyframes boardShake { 25% { transform: translateX(-5px); } 55% { transform: translateX(5px); } 80% { transform: translateX(-2px); } }
@@ -532,6 +539,43 @@
     .difficulty-button .check { display: none; margin-right: 4px; }
     .difficulty-button.active .check { display: inline; }
     .difficulty-detail { margin: 13px 0 0; min-height: 20px; color: var(--on-surface-2); font-size: 13px; line-height: 1.55; }
+
+    /* 模式按钮：位于「简单…专家」网格下方，独占整行的宽按钮。 */
+    .difficulty-button.mode-button {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-height: 62px;
+      padding: 10px 18px;
+      text-align: left;
+    }
+    .mode-button .mode-icon { width: 24px; height: 24px; flex: none; fill: currentColor; opacity: .85; }
+    .mode-button .mode-copy { display: grid; gap: 2px; min-width: 0; }
+    .mode-button .mode-copy strong { font-size: 15px; font-weight: 900; }
+    .mode-button .mode-copy small { color: var(--on-surface-2); font-size: 12px; font-weight: 700; line-height: 1.4; }
+    .mode-button.active .mode-copy small { color: inherit; opacity: .78; }
+
+    /* 竞速倒计时：显示在标题行，手机上棋盘上方即可看到。 */
+    .race-timer {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      padding: 3px 13px;
+      border-radius: 999px;
+      color: var(--on-primary-container);
+      background: var(--primary-container);
+      font-size: clamp(16px, 2vw, 20px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      transition: background .2s, color .2s;
+    }
+    .race-timer[hidden] { display: none; }
+    .race-timer small { font-size: .7em; font-weight: 800; }
+    .race-timer.urgent { color: #fff; background: var(--danger); animation: timerPulse 1s ease-in-out infinite; }
+    @keyframes timerPulse { 50% { transform: scale(1.07); } }
+    .progress-fill.time-bar { transition: width .14s linear, background .2s; }
+    .progress-fill.time-bar.urgent { background: var(--danger); }
 
     .tip-card { display: flex; align-items: flex-start; gap: 14px; }
     .tip-icon { width: 43px; height: 43px; flex: none; display: grid; place-items: center; border-radius: 15px; color: var(--on-primary-container); background: var(--primary-container); }
@@ -897,8 +941,8 @@
 
   <main>
     <section class="hero" aria-labelledby="pageTitle">
-      <div class="title-row"><h1 id="pageTitle">消灭星星</h1><span class="difficulty-caption" id="difficultyCaption">简单 · 8×8</span></div>
-      <p class="hero-subtitle">找到相连的同色星星，一次消除得越多，分数就越高。</p>
+      <div class="title-row"><h1 id="pageTitle">消灭星星</h1><span class="difficulty-caption" id="difficultyCaption">简单 · 8×8</span><span class="race-timer" id="raceTimer" role="timer" aria-label="剩余时间" hidden><span id="raceTimerValue">90.0</span><small>秒</small></span></div>
+      <p class="hero-subtitle" id="heroSubtitle">找到相连的同色星星，一次消除得越多，分数就越高。</p>
     </section>
 
     <div class="game-layout">
@@ -934,6 +978,8 @@
             <button class="difficulty-button" type="button" data-difficulty="medium" role="radio" aria-checked="false"><span class="check">✓</span>中等</button>
             <button class="difficulty-button" type="button" data-difficulty="hard" role="radio" aria-checked="false"><span class="check">✓</span>困难</button>
             <button class="difficulty-button" type="button" data-difficulty="expert" role="radio" aria-checked="false"><span class="check">✓</span>专家</button>
+            <button class="difficulty-button mode-button" type="button" data-difficulty="classic" role="radio" aria-checked="false"><svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.6 6.62c-1.44 0-2.8.56-3.77 1.53L12 10.66 10.48 12h.01L7.8 14.39c-.64.64-1.49.99-2.4.99-1.87 0-3.39-1.51-3.39-3.38S3.53 8.62 5.4 8.62c.91 0 1.76.35 2.44 1.03l1.13 1 1.51-1.34L9.22 8.2C8.2 7.18 6.84 6.62 5.4 6.62 2.42 6.62 0 9.04 0 12s2.42 5.38 5.4 5.38c1.44 0 2.8-.56 3.77-1.53l2.83-2.5.01.01L13.52 12h-.01l2.69-2.39c.64-.64 1.49-.99 2.4-.99 1.87 0 3.39 1.51 3.39 3.38s-1.52 3.38-3.39 3.38c-.9 0-1.76-.35-2.44-1.03l-1.14-1.01-1.51 1.34 1.27 1.12c1.02 1.01 2.37 1.57 3.82 1.57 2.98 0 5.4-2.41 5.4-5.38s-2.42-5.37-5.4-5.37z"/></svg><span class="mode-copy"><strong><span class="check">✓</span>经典无尽</strong><small>无限关卡 · 逐关提高目标分</small></span></button>
+            <button class="difficulty-button mode-button" type="button" data-difficulty="race" role="radio" aria-checked="false"><svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 1H9v2h6V1Zm-4 13h2V8h-2v6Zm8.03-6.61 1.42-1.42a10.1 10.1 0 0 0-1.41-1.41l-1.42 1.42A8.96 8.96 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61ZM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7Z"/></svg><span class="mode-copy"><strong><span class="check">✓</span>竞速</strong><small>限时 90 秒 · 上方与右侧持续补给</small></span></button>
           </div>
           <p class="difficulty-detail" id="difficultyDetail">8×8 棋盘 · 4 种颜色 · 适合轻松游玩</p>
         </section>
@@ -962,8 +1008,23 @@
         easy:   { label: '简单', size: 8,  colors: 4, goal: 2500, detail: '8×8 棋盘，4 种颜色，休闲娱乐不动脑' },
         medium: { label: '中等', size: 10, colors: 5, goal: 4500, detail: '10×10 棋盘，5 种颜色，需要仔细规划哦' },
         hard:   { label: '困难', size: 12, colors: 6, goal: 7000, detail: '12×12 棋盘，6 种颜色，更考验全局策略' },
-        expert: { label: '专家', size: 14, colors: 6, goal: 10000, detail: '14×14 棋盘，6 种颜色，面向消星星高手' }
+        expert: { label: '专家', size: 14, colors: 6, goal: 10000, detail: '14×14 棋盘，6 种颜色，面向消星星高手' },
+        // 下面两个是「模式」而不是难度：mode 决定规则，maxScore 是存档校验的分数上限。
+        classic: {
+          label: '经典无尽', mode: 'classic', size: 10, colors: 5, goal: 1000, maxScore: 100000000, meta: '无尽关卡',
+          detail: '10×10 棋盘，5 种颜色，无限关卡，累计得分达到目标才能晋级',
+          subtitle: '每一关累计得分达到目标才能过关；目标逐关提高，剩余星星越少，收尾奖励越高。'
+        },
+        race: {
+          label: '竞速模式', mode: 'race', size: 10, colors: 5, goal: 0, maxScore: 10000000, meta: '限时 90 秒',
+          detail: '10×10 棋盘，限时 90 秒，星星从上方和右侧持续补给，不可撤销',
+          subtitle: '90 秒内尽可能拿到更高分。星星会从上方和右侧持续补给，首次消除时开始计时。'
+        }
       };
+      // 竞速参数：时长、补给节拍、每次消除后最多补给的星星数、开局右侧留空的列数（给右侧补给留位置）。
+      const RACE = { duration: 90000, loopMs: 100, supplyEvery: 520, popSupplyCap: 8, emptyRightColumns: 2, urgentMs: 10000 };
+      // 经典无尽的过关目标：第 1 关 1000，之后依次 +2000、+3000、+4000……（累计得分制）。
+      function classicGoal(level) { return 500 * level * (level + 1); }
       const COLOR_NAMES = ['紫色', '蓝色', '绿色', '黄色', '橙色', '粉色'];
       const STORAGE = { prefs: 'yipop-prefs-v2', legacyPrefs: 'yipop-prefs-v1', best: 'yipop-best-v1', game: 'yipop-game-v1' };
 
@@ -979,6 +1040,7 @@
         undo: $('#undoButton'), restart: $('#restartButton'), caption: $('#difficultyCaption'), detail: $('#difficultyDetail'),
         difficultyOptions: $('#difficultyOptions'), modalLayer: $('#modalLayer'), modal: $('#modal'), toast: $('#toastRegion'),
         comboLayer: $('#comboLayer'),
+        subtitle: $('#heroSubtitle'), raceTimer: $('#raceTimer'), raceTimerValue: $('#raceTimerValue'),
         helpMenu: $('#helpMenu'), recordsMenu: $('#recordsMenu'), clearMenu: $('#clearMenu')
       };
 
@@ -989,7 +1051,16 @@
         prefs.sound = prefs.sound !== false;
       }
       let bestScores = normalizeBestScores(loadJSON(STORAGE.best, {}));
-      let state = { difficulty: 'easy', board: [], score: 0, moves: 0, history: [], locked: false, gameOver: false, sound: prefs.sound !== false };
+      let state = {
+        difficulty: 'easy', board: [], score: 0, moves: 0, history: [], locked: false, gameOver: false, sound: prefs.sound !== false,
+        level: 1, levelCleared: false, goalHit: false,
+        timeLeft: RACE.duration, raceStarted: false, raceTimeUp: false, maxGroup: 0
+      };
+      let raceTimer = 0;
+      let raceLastTick = 0;
+      let raceSupplyClock = 0;
+      let hoverCell = null;
+      const defaultSubtitle = els.subtitle?.textContent ?? '';
       let toastTimer = 0;
       let toastHideTimer = 0;
       let comboTimer = 0;
@@ -1025,7 +1096,8 @@
       }
 
       function isValidScore(value, config) {
-        return Number.isSafeInteger(value) && value >= 0 && value <= scoreFor(config.size ** 2) + 2000;
+        const max = config.maxScore ?? scoreFor(config.size ** 2) + 2000;
+        return Number.isSafeInteger(value) && value >= 0 && value <= max;
       }
 
       function normalizeBestScores(saved) {
@@ -1115,7 +1187,7 @@
         els.clearMenu.addEventListener('click', () => { closePopovers(); confirmClearRecords(); });
 
         els.undo.addEventListener('click', undoMove);
-        els.restart.addEventListener('click', () => startNewGame(state.difficulty, true));
+        els.restart.addEventListener('click', requestRestart);
         els.difficultyOptions.addEventListener('click', e => {
           const button = e.target.closest('[data-difficulty]');
           if (!button || button.dataset.difficulty === state.difficulty) return;
@@ -1136,19 +1208,21 @@
         els.board.addEventListener('animationend', e => {
           const tile = e.target.closest('.tile');
           if (tile && e.animationName === 'tileSettle') tile.classList.remove('is-settling');
+          if (tile && e.animationName === 'supplyIn') tile.classList.remove('is-supplied');
         });
         els.board.addEventListener('click', e => {
           const tile = e.target.closest('.tile');
-          if (!tile || state.locked || state.gameOver) return;
+          if (!tile || state.locked || state.gameOver || state.raceTimeUp) return;
           removeAt(Number(tile.dataset.row), Number(tile.dataset.col), tile);
         });
         els.board.addEventListener('pointerover', e => {
           const tile = e.target.closest('.tile');
+          hoverCell = tile ? { row: Number(tile.dataset.row), col: Number(tile.dataset.col) } : null;
           if (!tile) { clearPreview(); return; }
           if (state.locked || state.gameOver) return;
           previewGroup(Number(tile.dataset.row), Number(tile.dataset.col));
         });
-        els.board.addEventListener('pointerleave', clearPreview);
+        els.board.addEventListener('pointerleave', () => { hoverCell = null; clearPreview(); });
         els.board.addEventListener('focusin', e => {
           const tile = e.target.closest('.tile');
           if (tile && !state.gameOver) {
@@ -1180,7 +1254,7 @@
           if (!els.modalLayer.hidden || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
           if (document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
           if (e.key.toLowerCase() === 'z') { e.preventDefault(); undoMove(); }
-          if (e.key.toLowerCase() === 'r') { e.preventDefault(); startNewGame(state.difficulty, true); }
+          if (e.key.toLowerCase() === 'r') { e.preventDefault(); requestRestart(); }
         });
       }
 
@@ -1234,15 +1308,22 @@
 
       function restoreOrCreateGame() {
         const saved = loadJSON(STORAGE.game, null);
-        if (isValidSavedGame(saved) && !saved.gameOver) {
+        const valid = isValidSavedGame(saved);
+        if (valid && !saved.gameOver) {
           state.difficulty = saved.difficulty;
           state.board = saved.board;
           state.score = saved.score;
           state.moves = saved.moves;
           state.gameOver = false;
+          state.level = modeOf() === 'classic' ? saved.level : 1;
+          state.levelCleared = false;
+          state.goalHit = modeOf() === 'classic' && state.score >= classicGoal(state.level);
           renderAll(false);
           // 兼容旧版本在最后一步落盘后、结算前保存的残局。
           if (!hasMoves(state.board)) finishGame();
+        } else if (valid && saved.cleared && modeOf(saved.difficulty) === 'classic') {
+          // 上一关已经通关、还没点「下一关」就刷新了：直接进入下一关，分数带过去。
+          startNewGame('classic', true, { level: saved.level + 1, score: saved.score });
         } else {
           // 没有可续玩的残局时沿用存档里的难度：上一局刚结算就刷新页面，
           // 不该被悄悄丢回 8×8 的简单棋盘。存档损坏时按存档里的难度重开也符合预期。
@@ -1260,6 +1341,7 @@
       function isValidSavedGame(saved) {
         if (!saved || !isValidDifficulty(saved.difficulty)) return false;
         const config = CONFIGS[saved.difficulty];
+        if (config.mode === 'classic' && !(Number.isSafeInteger(saved.level) && saved.level >= 1 && saved.level <= 100000)) return false;
         return typeof saved.gameOver === 'boolean' && isValidScore(saved.score, config) &&
           Number.isSafeInteger(saved.moves) && saved.moves >= 0 && saved.moves <= config.size ** 2 / 2 &&
           isValidBoard(saved.board, config);
@@ -1285,19 +1367,59 @@
         return true;
       }
 
-      function startNewGame(difficulty = 'easy', announce = false) {
+      // carry：经典无尽进入下一关时带上 { level, score }；其余情况从头开始。
+      function startNewGame(difficulty = 'easy', announce = false, carry = null) {
         const config = CONFIGS[difficulty];
         actionToken++; // 使尚未完成的连锁爆炸动画立即失效
+        stopRaceClock();
         clearEffects();
         pendingBoardFocus = false;
         activeCell = { row: 0, col: 0 };
+        hoverCell = null;
         state.difficulty = difficulty;
-        state.board = createBoard(config.size, config.colors);
-        state.score = 0; state.moves = 0; state.history = []; state.locked = false; state.gameOver = false;
+        state.board = config.mode === 'race'
+          ? createRaceBoard(config.size, config.colors)
+          : createBoard(config.size, config.colors);
+        state.score = carry ? carry.score : 0; state.moves = 0; state.history = []; state.locked = false; state.gameOver = false;
+        state.level = carry ? carry.level : 1; state.levelCleared = false; state.goalHit = false;
+        state.timeLeft = RACE.duration; state.raceStarted = false; state.raceTimeUp = false; state.maxGroup = 0;
         closeModal();
         renderAll(true);
         saveGame();
-        if (announce) showToast(`已开始${config.label}难度`);
+        if (!announce) return;
+        if (carry) showToast(`第 ${carry.level} 关 · 目标 ${format(classicGoal(carry.level))} 分`);
+        else if (config.mode === 'race') showToast('竞速模式：首次消除时开始 90 秒计时');
+        else if (config.mode === 'classic') showToast('已开始经典无尽 · 第 1 关');
+        else showToast(`已开始${config.label}难度`);
+      }
+
+      function modeOf(difficulty = state.difficulty) { return CONFIGS[difficulty]?.mode || 'goal'; }
+      function isRace() { return modeOf() === 'race'; }
+      function isClassic() { return modeOf() === 'classic'; }
+
+      // 竞速开局：右侧留出几列空位，开局后右侧补给的星星就有地方进场。
+      function createRaceBoard(size, colorCount) {
+        let board;
+        do {
+          board = createBoard(size, colorCount);
+          for (let c = size - RACE.emptyRightColumns; c < size; c++) for (let r = 0; r < size; r++) board[r][c] = null;
+        } while (!hasMoves(board));
+        return board;
+      }
+
+      function requestRestart() {
+        // 经典无尽推进到第 2 关以后，一键重开会丢掉整条进度，先确认。
+        if (isClassic() && state.level > 1 && !state.gameOver) {
+          openModal(`
+            <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.45 5.08l1.86.74A6 6 0 1 0 8.1 7.35L11 10.25H4V3.3l2.68 2.68A7.96 7.96 0 0 1 12 4Z"/></svg></div>
+            <h2 id="modalTitle">重新开始经典无尽？</h2><p class="modal-lead">当前已进行到第 ${state.level} 关，累计 ${format(state.score)} 分。重新开始会回到第 1 关，分数清零。</p>
+            <div class="modal-actions"><button class="text-button" data-action="cancel">继续当前进度</button><button class="filled-button" data-action="confirm">重新开始</button></div>
+          `);
+          $('[data-action="cancel"]', els.modal).addEventListener('click', closeModal);
+          $('[data-action="confirm"]', els.modal).addEventListener('click', () => startNewGame(state.difficulty, true));
+          return;
+        }
+        startNewGame(state.difficulty, true);
       }
 
       function createBoard(size, colorCount) {
@@ -1318,9 +1440,17 @@
 
       function renderAll(settling = false) {
         const config = CONFIGS[state.difficulty];
-        els.caption.textContent = `${config.label} · ${config.size}×${config.size}`;
+        const mode = modeOf();
+        els.caption.textContent = mode === 'classic' ? `${config.label} · 第 ${state.level} 关`
+          : mode === 'race' ? `${config.label} · ${RACE.duration / 1000} 秒`
+          : `${config.label} · ${config.size}×${config.size}`;
         els.detail.textContent = config.detail;
-        els.goalText.textContent = `目标 ${format(config.goal)}`;
+        els.subtitle.textContent = config.subtitle || defaultSubtitle;
+        els.raceTimer.hidden = mode !== 'race';
+        els.progressFill.classList.toggle('time-bar', mode === 'race');
+        els.progressTrack.setAttribute('aria-label', mode === 'race' ? '剩余时间' : '目标分数进度');
+        if (mode === 'classic') els.goalText.textContent = `第 ${state.level} 关 · 目标 ${format(classicGoal(state.level))}`;
+        else if (mode !== 'race') els.goalText.textContent = `目标 ${format(config.goal)}`;
         $$('.difficulty-button').forEach(b => {
           const selected = b.dataset.difficulty === state.difficulty;
           b.classList.toggle('active', selected);
@@ -1447,8 +1577,16 @@
         setOdometer(els.progressScore, state.score);
         els.remaining.textContent = remaining;
         els.moves.textContent = state.moves;
-        els.undo.disabled = !state.history.length;
-        const progress = Math.min(100, Math.round(state.score / config.goal * 100));
+        els.undo.disabled = isRace() || !state.history.length;
+        if (isRace()) { renderRaceTime(); return; }
+        let progress;
+        if (isClassic()) {
+          // 进度条只看当前这一关：从上一关目标走到本关目标。
+          const base = state.level > 1 ? classicGoal(state.level - 1) : 0;
+          progress = Math.max(0, Math.min(100, Math.round((state.score - base) / (classicGoal(state.level) - base) * 100)));
+        } else {
+          progress = Math.min(100, Math.round(state.score / config.goal * 100));
+        }
         els.progressFill.style.width = `${progress}%`;
         els.progressTrack.setAttribute('aria-valuenow', progress);
       }
@@ -1700,7 +1838,7 @@
       }
 
       function removeAt(row, col, sourceTile) {
-        if (state.locked || state.gameOver) return;
+        if (state.locked || state.gameOver || state.raceTimeUp) return;
         const group = findExplosionOrder(state.board, row, col);
         if (group.length < 2) {
           els.board.classList.remove('shake'); void els.board.offsetWidth; els.board.classList.add('shake');
@@ -1709,9 +1847,14 @@
           return;
         }
 
+        const race = isRace();
+        if (race && !state.raceStarted) startRaceClock();
+        state.maxGroup = Math.max(state.maxGroup, group.length);
         pendingBoardFocus = els.board.contains(document.activeElement);
-        state.history.push({ board: cloneBoard(state.board), score: state.score, moves: state.moves });
-        if (state.history.length > 12) state.history.shift();
+        if (!race) { // 竞速不可撤销
+          state.history.push({ board: cloneBoard(state.board), score: state.score, moves: state.moves });
+          if (state.history.length > 12) state.history.shift();
+        }
         state.locked = true; clearPreview(); syncBoardInteractionState(); updateStats();
 
         const token = ++actionToken;
@@ -1724,7 +1867,8 @@
         }
         const sourceRect = sourceTile.getBoundingClientRect();
         const colorClass = [...sourceTile.classList].find(name => /^c\d+$/.test(name)) || `c${state.board[row][col]}`;
-        const interval = chainInterval(group.length);
+        // 竞速要快：连锁爆炸的节奏压缩一半，别让动画吃掉比赛时间。
+        const interval = chainInterval(group.length) * (race ? .5 : 1);
         makeScoreFloat(sourceRect.left + sourceRect.width / 2, sourceRect.top, `+${format(gained)}`);
 
         // BFS 顺序保证每颗星都由已经爆炸的相邻星星“点燃”；短延迟让传播路径清晰可见。
@@ -1750,7 +1894,7 @@
           }, index * interval);
         });
 
-        const chainDuration = (group.length - 1) * interval + 380;
+        const chainDuration = (group.length - 1) * interval + (race ? 270 : 380);
         setTimeout(() => {
           if (token !== actionToken) return;
           group.forEach(([r,c]) => { state.board[r][c] = null; });
@@ -1849,9 +1993,10 @@
           finalizeCompaction(tracked, token, gained, removedCount);
           return;
         }
-        const fallDuration = 390;
-        const shiftDuration = 340;
-        const stageGap = 35;
+        const fast = isRace();
+        const fallDuration = fast ? 230 : 390;
+        const shiftDuration = fast ? 200 : 340;
+        const stageGap = fast ? 20 : 35;
 
         const beforeFall = captureTileRects();
         collapseVerticalTracked(tracked);
@@ -1885,10 +2030,24 @@
         syncBoardInteractionState();
         restoreBoardFocus();
         if (removedCount >= 8) showComboCenter(`${removedCount} 颗连锁爆炸`, '太棒了!');
+        if (isRace()) {
+          // 竞速永远不会「无路可走」：每次消除后立刻从上方和右侧补给，并保证棋盘上至少有一步可走。
+          const supply = Math.min(removedCount, RACE.popSupplyCap);
+          supplyStars(Math.ceil(supply / 2), Math.floor(supply / 2));
+          if (state.score > bestScores[state.difficulty]) { bestScores[state.difficulty] = state.score; saveBest(); }
+          updateStats();
+          // 时间在这一步动画途中耗尽：这一步是在时限内点下的，算分，然后结算。
+          if (state.raceTimeUp) endRace();
+          return;
+        }
         // 结算和持久化在同一任务内完成，避免刷新恢复到不可操作的残局。
         if (!hasMoves(state.board)) {
           finishGame();
         } else {
+          if (isClassic() && !state.goalHit && state.score >= classicGoal(state.level)) {
+            state.goalHit = true;
+            showToast('已达到本关目标，继续冲高分！');
+          }
           if (state.score > bestScores[state.difficulty]) {
             bestScores[state.difficulty] = state.score; saveBest();
           }
@@ -1898,6 +2057,7 @@
       }
 
       function undoMove() {
+        if (isRace()) { showToast('竞速模式不支持撤销'); return; }
         if (!state.history.length) { showToast('还没有可以撤销的操作'); return; }
         actionToken++;
         clearEffects();
@@ -1913,22 +2073,26 @@
         const remaining = countRemaining();
         const bonus = remaining < 10 ? Math.max(0, 2000 - remaining * remaining * 20) : 0;
         state.score += bonus;
+        // 经典无尽：无路可走时累计得分达到本关目标即过关，否则挑战结束。
+        const cleared = isClassic() && state.score >= classicGoal(state.level);
+        state.levelCleared = cleared;
         const previousBest = Number(bestScores[state.difficulty]) || 0;
         const isRecord = state.score > previousBest;
         if (isRecord) { bestScores[state.difficulty] = state.score; saveBest(); }
         updateStats(); renderBoard(false); saveGame();
+        const present = perfect => {
+          if (cleared) { playFinish(true); showLevelClear(remaining, bonus); return; }
+          playFinish(perfect || isRecord);
+          showResult(remaining, bonus, isRecord);
+        };
         if (remaining === 0) {
           celebrate();
-          playFinish(true);
-          showResult(remaining, bonus, isRecord);
+          present(true);
           return;
         }
         // 结局演出：再也消不动的残局从最右列开始、自上而下逐颗引爆，放完再结算。
         // 撤销 / 重开会推进 actionToken，残留的引爆定时器自动失效。
-        playLeftoverSweep(actionToken, () => {
-          playFinish(isRecord);
-          showResult(remaining, bonus, isRecord);
-        });
+        playLeftoverSweep(actionToken, () => present(false));
       }
 
       function playLeftoverSweep(token, done) {
@@ -1962,14 +2126,17 @@
 
       function showResult(remaining, bonus, isRecord) {
         const config = CONFIGS[state.difficulty];
-        const title = remaining === 0 ? '完美清场!' : isRecord ? '新的最高分!' : '本局结束';
-        const lead = remaining === 0 ? '所有星星都被消除了，额外获得清场奖励。' : '棋盘上已经没有可以相连消除的星星。';
+        const classic = isClassic();
+        const title = remaining === 0 ? '完美清场!' : isRecord ? '新的最高分!' : classic ? '闯关结束' : '本局结束';
+        const lead = classic
+          ? `没有达到第 ${state.level} 关的目标 ${format(classicGoal(state.level))} 分，这次的无尽挑战到此结束。`
+          : remaining === 0 ? '所有星星都被消除了，额外获得清场奖励。' : '棋盘上已经没有可以相连消除的星星。';
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="m12 2 2.32 5.05L20 7.7l-4.2 3.83L17 17l-5-2.75L7 17l1.2-5.47L4 7.7l5.68-.65L12 2Z"/></svg></div>
           <h2 id="modalTitle">${title}</h2><p class="modal-lead">${lead}</p>
-          <div class="result-score"><span>${config.label}难度得分</span><strong>${format(state.score)}</strong></div>
+          <div class="result-score"><span>${classic ? `${config.label}累计得分` : `${config.label}难度得分`}</span><strong>${format(state.score)}</strong></div>
           <div class="result-grid">
-            <div class="result-item"><span>消除次数</span><strong>${state.moves}</strong></div>
+            <div class="result-item">${classic ? `<span>到达关卡</span><strong>第 ${state.level} 关</strong>` : `<span>消除次数</span><strong>${state.moves}</strong>`}</div>
             <div class="result-item"><span>剩余星星</span><strong>${remaining}</strong></div>
             <div class="result-item"><span>收尾奖励</span><strong>+${format(bonus)}</strong></div>
           </div>
@@ -1983,6 +2150,216 @@
         $('[data-action="again"]', els.modal).addEventListener('click', () => startNewGame(state.difficulty, true));
       }
 
+      function showLevelClear(remaining, bonus) {
+        const next = state.level + 1;
+        const lead = remaining === 0
+          ? '所有星星都被消除了，获得满额清场奖励。'
+          : `棋盘上还剩 ${remaining} 颗星星，累计得分已经达到本关目标。`;
+        openModal(`
+          <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="m12 2 2.32 5.05L20 7.7l-4.2 3.83L17 17l-5-2.75L7 17l1.2-5.47L4 7.7l5.68-.65L12 2Z"/></svg></div>
+          <h2 id="modalTitle">第 ${state.level} 关完成!</h2><p class="modal-lead">${lead}</p>
+          <div class="result-score"><span>累计得分</span><strong>${format(state.score)}</strong></div>
+          <div class="result-grid">
+            <div class="result-item"><span>本关目标</span><strong>${format(classicGoal(state.level))}</strong></div>
+            <div class="result-item"><span>收尾奖励</span><strong>+${format(bonus)}</strong></div>
+            <div class="result-item"><span>下一关目标</span><strong>${format(classicGoal(next))}</strong></div>
+          </div>
+          <div class="modal-actions"><button class="filled-button" data-action="next">进入第 ${next} 关</button></div>
+        `, false);
+        $('[data-action="next"]', els.modal).addEventListener('click', () =>
+          startNewGame('classic', true, { level: next, score: state.score }));
+      }
+
+      // ===== 竞速模式 =====
+      // 计时从首次消除开始。时钟按「实际流逝时间」累计，页面隐藏或弹窗打开时暂停，
+      // 因此切到后台、看帮助都不会被扣时间，也无法借机研究棋盘。
+      function startRaceClock() {
+        stopRaceClock();
+        state.raceStarted = true;
+        state.timeLeft = RACE.duration;
+        raceLastTick = performance.now();
+        raceSupplyClock = 0;
+        raceTimer = setInterval(raceLoop, RACE.loopMs);
+        renderRaceTime();
+      }
+
+      function stopRaceClock() {
+        clearInterval(raceTimer);
+        raceTimer = 0;
+      }
+
+      function raceLoop() {
+        const now = performance.now();
+        const dt = Math.min(now - raceLastTick, 250);
+        raceLastTick = now;
+        if (state.gameOver || document.hidden || !els.modalLayer.hidden) return;
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+        renderRaceTime();
+        if (state.timeLeft <= 0) {
+          state.raceTimeUp = true;
+          stopRaceClock();
+          clearPreview();
+          if (!state.locked) endRace(); // 否则等这一步消除动画收尾后再结算
+          return;
+        }
+        // 持续补给：棋盘空闲时，每个节拍从右侧和上方各补一颗。消除动画期间暂停，由消除后的补给接手。
+        if (state.locked) return;
+        raceSupplyClock += dt;
+        if (raceSupplyClock >= RACE.supplyEvery) {
+          raceSupplyClock = 0;
+          supplyStars(1, 1);
+        }
+      }
+
+      function renderRaceTime() {
+        const seconds = Math.max(0, state.timeLeft) / 1000;
+        const text = seconds.toFixed(1);
+        const urgent = state.raceStarted && state.timeLeft > 0 && state.timeLeft <= RACE.urgentMs;
+        const percent = Math.round(Math.max(0, state.timeLeft) / RACE.duration * 1000) / 10;
+        els.raceTimerValue.textContent = text;
+        els.raceTimer.classList.toggle('urgent', urgent);
+        els.goalText.textContent = `剩余 ${text} 秒`;
+        els.progressFill.style.width = `${percent}%`;
+        els.progressFill.classList.toggle('urgent', urgent);
+        els.progressTrack.setAttribute('aria-valuenow', Math.round(percent));
+      }
+
+      function columnHeights(board) {
+        const size = board.length;
+        return Array.from({ length: size }, (_, c) => {
+          let height = 0;
+          for (let r = 0; r < size; r++) if (board[r][c] !== null) height++;
+          return height;
+        });
+      }
+
+      // 选出下一颗补给星星的落点（纯函数，便于测试）。棋盘始终是「靠底、靠左」的稳定形状：
+      //   right：从右侧滑入，落在最右一列的叠堆顶上；那一列已满就开新的一列；
+      //   top  ：从上方落下，落在还没满的列里，空位越多的列越容易被选中。
+      function pickSupplyCell(board, from, random = Math.random) {
+        const size = board.length;
+        const heights = columnHeights(board);
+        let col = -1;
+        if (from === 'right') {
+          let last = -1;
+          for (let c = size - 1; c >= 0; c--) if (heights[c] > 0) { last = c; break; }
+          col = last < 0 ? 0 : heights[last] < size ? last : last + 1;
+          if (col >= size) return null;
+        } else {
+          const weights = heights.map(h => h > 0 && h < size ? size - h : 0);
+          const total = weights.reduce((sum, w) => sum + w, 0);
+          if (!total) return null;
+          let roll = random() * total;
+          for (let c = 0; c < size; c++) {
+            if (!weights[c]) continue;
+            col = c;
+            if ((roll -= weights[c]) < 0) break;
+          }
+        }
+        return { row: size - 1 - heights[col], col };
+      }
+
+      // 列间距（含缝隙）：补给动画的起点按它换算成像素。
+      function boardPitch() {
+        const gap = parseFloat(getComputedStyle(els.board).columnGap) || 0;
+        return (els.board.clientWidth + gap) / state.board.length;
+      }
+
+      // 把一颗星星放进棋盘：数据与 DOM 原位同步，不重绘整盘，所以不会打断悬停、焦点和点击。
+      function addSuppliedStar(row, col, color, from, pitch) {
+        state.board[row][col] = color;
+        const tile = createTileElement(color, row, col);
+        if (!prefersReducedMotion()) {
+          tile.classList.add('is-supplied');
+          if (from === 'top') tile.style.setProperty('--sy', `${-(row + 1) * pitch}px`);
+          else tile.style.setProperty('--sx', `${(state.board.length - col) * pitch}px`);
+        }
+        els.board.children[row]?.children[col]?.replaceWith(tile);
+      }
+
+      function supplyStars(rightCount, topCount) {
+        if (state.gameOver) return;
+        const pitch = boardPitch();
+        const colors = CONFIGS[state.difficulty].colors;
+        const randomColor = () => Math.floor(Math.random() * colors);
+        let top = topCount;
+        for (let i = 0; i < rightCount; i++) {
+          const cell = pickSupplyCell(state.board, 'right');
+          if (cell) addSuppliedStar(cell.row, cell.col, randomColor(), 'right', pitch);
+          else top++; // 右侧放不下的并入上方补给
+        }
+        for (let i = 0; i < top; i++) {
+          const cell = pickSupplyCell(state.board, 'top');
+          if (cell) addSuppliedStar(cell.row, cell.col, randomColor(), 'top', pitch);
+        }
+        ensureRaceMove(pitch);
+        syncBoardInteractionState();
+        els.remaining.textContent = countRemaining();
+        refreshPreview();
+      }
+
+      // 竞速不允许出现「无路可走」：补给之后仍无解时，补一颗能和现有星星凑成一对的星星。
+      function ensureRaceMove(pitch) {
+        if (hasMoves(state.board)) return;
+        const size = state.board.length;
+        const heights = columnHeights(state.board);
+        for (let c = size - 1; c >= 0; c--) {
+          if (heights[c] > 0 && heights[c] < size) {
+            const row = size - 1 - heights[c];
+            addSuppliedStar(row, c, state.board[row + 1][c], 'right', pitch);
+            return;
+          }
+        }
+        if (heights.every(h => h === 0)) { // 被消空了：右侧涌入一对同色星星
+          const color = Math.floor(Math.random() * CONFIGS[state.difficulty].colors);
+          addSuppliedStar(size - 1, 0, color, 'right', pitch);
+          addSuppliedStar(size - 2, 0, color, 'right', pitch);
+          return;
+        }
+        state.board[size - 1][1] = state.board[size - 1][0]; // 铺满且无解（极少见）：改色凑一对
+        renderBoard(false);
+      }
+
+      // 补给会改变悬停位置下的星星组：刷新预览，避免显示的 +N 与实际点击不符。
+      function refreshPreview() {
+        if (!hoverCell || state.locked || state.gameOver) return;
+        if (tileAt(hoverCell.row, hoverCell.col)) previewGroup(hoverCell.row, hoverCell.col);
+        else clearPreview();
+      }
+
+      function endRace() {
+        if (state.gameOver) return;
+        state.gameOver = true;
+        state.locked = false;
+        stopRaceClock();
+        state.timeLeft = 0;
+        const previousBest = Number(bestScores[state.difficulty]) || 0;
+        const isRecord = state.score > previousBest;
+        if (isRecord) { bestScores[state.difficulty] = state.score; saveBest(); }
+        clearPreview();
+        updateStats(); syncBoardInteractionState(); saveGame();
+        playFinish(isRecord);
+        if (isRecord) celebrate();
+        showRaceResult(isRecord);
+      }
+
+      function showRaceResult(isRecord) {
+        const config = CONFIGS[state.difficulty];
+        openModal(`
+          <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M15 1H9v2h6V1Zm-4 13h2V8h-2v6Zm8.03-6.61 1.42-1.42a10.1 10.1 0 0 0-1.41-1.41l-1.42 1.42A8.96 8.96 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61ZM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7Z"/></svg></div>
+          <h2 id="modalTitle">${isRecord ? '新的最高分!' : '时间到!'}</h2><p class="modal-lead">${RACE.duration / 1000} 秒结束，看看这一局能拿多少分。</p>
+          <div class="result-score"><span>${config.label}得分</span><strong>${format(state.score)}</strong></div>
+          <div class="result-grid">
+            <div class="result-item"><span>消除次数</span><strong>${state.moves}</strong></div>
+            <div class="result-item"><span>最大一次消除</span><strong>${state.maxGroup}</strong></div>
+            <div class="result-item"><span>最佳成绩</span><strong>${format(bestScores[state.difficulty] || 0)}</strong></div>
+          </div>
+          <div class="modal-actions"><button class="text-button" data-action="close">查看棋盘</button><button class="filled-button" data-action="again">再来一局</button></div>
+        `, false);
+        $('[data-action="close"]', els.modal).addEventListener('click', closeModal);
+        $('[data-action="again"]', els.modal).addEventListener('click', () => startNewGame(state.difficulty, true));
+      }
+
       function showHelp() {
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></div>
@@ -1992,6 +2369,8 @@
             <div class="rule"><span class="rule-number">2</span><div><strong>一次越多，分数越高</strong><p>每次得分为「消除数量² × 5」。例如一次消除 6 颗，可获得 180 分。</p></div></div>
             <div class="rule"><span class="rule-number">3</span><div><strong>星星下落，空列左移</strong><p>消除后，上方星星会落下；整列清空后，右侧各列会向左靠拢。</p></div></div>
             <div class="rule"><span class="rule-number">4</span><div><strong>争取收尾奖励</strong><p>结束时剩余少于 10 颗可获得奖励。剩余越少，奖励越多。</p></div></div>
+            <div class="rule"><span class="rule-number">5</span><div><strong>经典无尽</strong><p>10×10 棋盘，无限关卡。第 1 关目标 1000 分，之后每关目标依次多 2000、3000、4000……无路可走时累计得分达标即可晋级，得分会带入下一关。</p></div></div>
+            <div class="rule"><span class="rule-number">6</span><div><strong>竞速</strong><p>限时 90 秒，首次消除时开始计时。计时期间星星会从上方和右侧持续补给，不可撤销，比谁得分更高。</p></div></div>
           </div>
           <div class="modal-actions"><button class="filled-button" data-action="close">知道了</button></div>
         `);
@@ -2000,11 +2379,11 @@
 
       function showRecords() {
         const rows = Object.entries(CONFIGS).map(([key, config]) => `
-          <div class="record-row"><div class="record-info"><span class="record-dot"></span><div><strong>${config.label}</strong><br><span>${config.size}×${config.size} · ${config.colors} 色</span></div></div><strong>${format(bestScores[key] || 0)}</strong></div>
+          <div class="record-row"><div class="record-info"><span class="record-dot"></span><div><strong>${config.label}</strong><br><span>${config.size}×${config.size} · ${config.colors} 色${config.meta ? ` · ${config.meta}` : ''}</span></div></div><strong>${format(bestScores[key] || 0)}</strong></div>
         `).join('');
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg></div>
-          <h2 id="modalTitle">最佳成绩</h2><p class="modal-lead">每个难度的历史最高得分都会保存在此设备上。</p>
+          <h2 id="modalTitle">最佳成绩</h2><p class="modal-lead">每个难度与模式的历史最高得分都会保存在此设备上。</p>
           <div class="records">${rows}</div>
           <div class="modal-actions"><button class="tonal-button" data-action="close">关闭</button></div>
         `);
@@ -2014,7 +2393,7 @@
       function confirmClearRecords() {
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M7 21a2 2 0 0 1-2-2V6h14v13a2 2 0 0 1-2 2H7Zm10-13H7v11h10V8Zm-7-5h4l1 1h4v2H5V4h4l1-1Z"/></svg></div>
-          <h2 id="modalTitle">清除最佳成绩？</h2><p class="modal-lead">这会删除四个难度的最高分记录，当前棋盘不会受到影响。</p>
+          <h2 id="modalTitle">清除最佳成绩？</h2><p class="modal-lead">这会删除所有难度与模式的最高分记录，当前棋盘不会受到影响。</p>
           <div class="modal-actions"><button class="text-button" data-action="cancel">取消</button><button class="filled-button" data-action="confirm">确认清除</button></div>
         `);
         $('[data-action="cancel"]', els.modal).addEventListener('click', closeModal);
@@ -2100,7 +2479,11 @@
 
       function saveBest() { try { localStorage.setItem(STORAGE.best, JSON.stringify(bestScores)); } catch (_) {} }
       function saveGame() {
-        try { localStorage.setItem(STORAGE.game, JSON.stringify({ difficulty: state.difficulty, board: state.board, score: state.score, moves: state.moves, gameOver: state.gameOver })); } catch (_) {}
+        // 竞速是一场限时赛，不存盘续玩：只记住模式，刷新后开一局新的竞速（还没开始计时）。
+        const payload = isRace()
+          ? { difficulty: state.difficulty, gameOver: true }
+          : { difficulty: state.difficulty, board: state.board, score: state.score, moves: state.moves, gameOver: state.gameOver, ...(isClassic() ? { level: state.level, cleared: state.levelCleared } : {}) };
+        try { localStorage.setItem(STORAGE.game, JSON.stringify(payload)); } catch (_) {}
       }
 
       function showToast(message) {

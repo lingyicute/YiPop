@@ -9,7 +9,7 @@ const path = require('node:path');
 const scripts = [...fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)];
 let script = scripts[scripts.length - 1][1];
 for (const call of ['initAppearance();', 'bindEvents();', 'restoreOrCreateGame();']) script = script.replace(call, '');
-script = script.replace('})();', 'globalThis.game = { findGroup, findExplosionOrder, hasMoves, scoreFor, collapseVerticalTracked, shiftColumnsLeftTracked, createBoard }; })();');
+script = script.replace('})();', 'globalThis.game = { findGroup, findExplosionOrder, hasMoves, scoreFor, collapseVerticalTracked, shiftColumnsLeftTracked, createBoard, classicGoal, pickSupplyCell, columnHeights, createRaceBoard }; })();');
 const context = vm.createContext({ document: { querySelector: () => null }, localStorage: { getItem: () => null } });
 vm.runInContext(script, context);
 const game = context.game;
@@ -54,6 +54,57 @@ test('generated boards have valid colors and at least one move', () => {
       assert.ok(board.every(row => row.length === size && row.every(v => Number.isInteger(v) && v >= 0 && v < colors)));
       assert.ok(game.hasMoves(board));
     }
+  }
+});
+
+test('classic endless targets: 1000, 3000, 6000, 10000 … (each level adds 1000 more than the last gap)', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(game.classicGoal), [1000, 3000, 6000, 10000, 15000]);
+  for (let level = 2; level < 50; level++) {
+    assert.equal(game.classicGoal(level) - game.classicGoal(level - 1), 1000 * level);
+  }
+});
+
+test('race supply: right supply stacks on the rightmost column, top supply fills gaps, both keep the board stable', () => {
+  const size = 6;
+  const empty = () => Array.from({ length: size }, () => Array(size).fill(null));
+  const board = empty();
+  // col 0 height 6 (full), col 1 height 2 (rows 4-5), cols 2+ empty
+  for (let r = 0; r < size; r++) board[r][0] = 0;
+  board[4][1] = board[5][1] = 1;
+  assert.deepEqual(plain(game.columnHeights(board)), [6, 2, 0, 0, 0, 0]);
+  assert.deepEqual(plain(game.pickSupplyCell(board, 'right')), { row: 3, col: 1 }); // 落在最右列叠堆顶
+  assert.deepEqual(plain(game.pickSupplyCell(board, 'top', () => 0)), { row: 3, col: 1 }); // 唯一没满的非空列
+  board[3][1] = board[2][1] = board[1][1] = board[0][1] = 1; // 把第 1 列也铺满
+  assert.deepEqual(plain(game.pickSupplyCell(board, 'right')), { row: 5, col: 2 }); // 最右列满了 → 开新列，落在底部
+  assert.equal(game.pickSupplyCell(board, 'top'), null); // 没有未满的非空列
+  for (let c = 0; c < size; c++) for (let r = 0; r < size; r++) board[r][c] = 0;
+  assert.equal(game.pickSupplyCell(board, 'right'), null); // 铺满：右侧无处可放
+  assert.deepEqual(plain(game.pickSupplyCell(empty(), 'right')), { row: size - 1, col: 0 }); // 空盘从最左列开始
+});
+
+test('race supply never breaks gravity/left-packing over 2000 random steps', () => {
+  const size = 8;
+  const board = game.createRaceBoard(size, 5);
+  assert.ok(game.hasMoves(board));
+  assert.deepEqual(plain(game.columnHeights(board)).slice(-2), [0, 0]); // 开局右侧留空
+  for (let step = 0; step < 2000; step++) {
+    const from = Math.random() < .5 ? 'right' : 'top';
+    const cell = game.pickSupplyCell(board, from);
+    if (cell) { assert.equal(board[cell.row][cell.col], null); board[cell.row][cell.col] = 0; }
+    else {
+      // 随机“消除”一格并重新整理：下落 + 空列左移，模拟玩家消除。
+      const tracked = board.map(row => row.map(v => v === null ? null : { color: v }));
+      const r = Math.floor(Math.random() * size), c = Math.floor(Math.random() * size);
+      tracked[r][c] = null;
+      game.collapseVerticalTracked(tracked); game.shiftColumnsLeftTracked(tracked);
+      tracked.forEach((row, i) => row.forEach((v, j) => { board[i][j] = v === null ? null : v.color; }));
+    }
+    // 稳定性：每列靠底、非空列连续靠左
+    const heights = game.columnHeights(board);
+    for (let c = 0; c < size; c++) for (let r = 0; r < size; r++) {
+      assert.equal(board[r][c] !== null, r >= size - heights[c], `column ${c} floats at step ${step}`);
+    }
+    for (let c = 1; c < size; c++) assert.ok(heights[c] === 0 || heights[c - 1] > 0, `gap column before ${c}`);
   }
 });
 

@@ -47,6 +47,12 @@ Popstar games are deceptively simple — until you actually try to write one. Mo
   - **简单 Easy** 8×8 / 4 colours / target 2,500 · **中等 Medium** 10×10 / 5 / 4,500 · **困难 Hard** 12×12 / 6 / 7,000 · **专家 Expert** 14×14 / 6 / 10,000.
   - A progress bar tracks your score against the target in real time.
 
+- **♾️ Two Extra Modes — 经典无尽 & 竞速模式**
+  Two wide buttons sit under the four difficulties.
+  - **经典无尽 (Classic Endless)** — the original Popstar! loop on a 10×10 / 5-colour board with **unlimited levels**. When no move remains, your **cumulative** score must reach the level target to advance: **1,000 → 3,000 → 6,000 → 10,000 …** (each level adds 1,000 × level on top of the previous target). The score, including the leftover bonus, carries into the next level. Progress is saved (reload after a clear continues at the next level); restarting from level 2+ asks for confirmation.
+  - **竞速模式 (Race)** — **90 seconds**, highest score wins. The clock starts on your first pop and pauses while a dialog is open or the tab is hidden. Stars are **supplied continuously from the top and from the right**: after every pop the board is topped up immediately (up to 8 stars, split between top and right), and while the board is idle one star arrives from each side every ~0.5 s. The race board starts with two empty columns on the right, and the game guarantees there is always a move. No undo, no leftover bonus, no mid-run save (a reload opens a fresh, not-yet-started race).
+  - Best scores are tracked separately for every mode.
+
 - **🏆 Clear, Honest Feedback**
   - **Group preview** — hovering or focusing a star highlights the entire group it would pop and floats a **+N** score, so you never click blind.
   - **Chain explosions** — removals run in BFS order, so each star visibly ignites its neighbours; particles, blast rings and a combo flash punctuate big groups.

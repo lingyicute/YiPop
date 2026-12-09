@@ -55,7 +55,7 @@ test('sanitizes preferences and best scores', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'violet');
   await expect(page.locator('#bestValue')).toHaveText('0');
   await page.locator('#menuButton').click(); await page.locator('#recordsMenu').click();
-  await expect(page.locator('.record-row > strong')).toHaveText(['0', '0', '200', '0']);
+  await expect(page.locator('.record-row > strong')).toHaveText(['0', '0', '200', '0', '0', '0']);
 });
 
 test('applies the stored theme and accent before the first frame', async ({ page }) => {
