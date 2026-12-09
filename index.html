@@ -725,6 +725,12 @@
     .result-score { margin: 24px 0; padding: 22px; border-radius: 24px; text-align: center; background: var(--primary-container); color: var(--on-primary-container); }
     /* 与 .stat-label 同理：13px 粗体属于正文级字号，叠加透明度后在深色 cyan/green/amber
        主题只有 3.5~3.8:1，直接使用容器配对色可稳定高于 4.5:1。 */
+    .record-banner { display: grid; gap: 4px; margin: -8px 0 20px; padding: 14px 16px; border-radius: 18px; text-align: center; color: #fff; background: linear-gradient(135deg, #f59e0b, #ef6c00); box-shadow: 0 6px 18px rgba(239, 108, 0, .32); animation: recordPop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .record-banner strong { font-size: 20px; font-weight: 950; }
+    .record-banner span { font-size: 13px; font-weight: 700; opacity: .95; }
+    .record-note { margin: -8px 0 20px; text-align: center; font-size: 13px; color: var(--on-surface-2); }
+    @keyframes recordPop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .record-banner { animation: none; } }
     .result-score span { display: block; font-size: 13px; font-weight: 800; }
     .result-score strong { display: block; margin-top: 4px; font-size: 48px; line-height: 1; font-weight: 950; font-variant-numeric: tabular-nums; }
     .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 25px; }
@@ -1021,8 +1027,8 @@
           subtitle: '90 秒内尽可能拿到更高分。星星会从上方和右侧持续补给，首次消除时开始计时。'
         }
       };
-      // 竞速参数：时长、补给节拍、每次消除后最多补给的星星数、开局右侧留空的列数（给右侧补给留位置）。
-      const RACE = { duration: 90000, loopMs: 100, supplyEvery: 520, popSupplyCap: 8, emptyRightColumns: 2, urgentMs: 10000 };
+      // 竞速参数：时长、补给节拍、每次消除后最多补给的星星数、最后倒计时（警示）毫秒数。
+      const RACE = { duration: 90000, loopMs: 100, supplyEvery: 520, popSupplyCap: 8, urgentMs: 10000 };
       // 经典无尽的过关目标：第 1 关 1000，之后依次 +2000、+3000、+4000……（累计得分制）。
       function classicGoal(level) { return 500 * level * (level + 1); }
       const COLOR_NAMES = ['紫色', '蓝色', '绿色', '黄色', '橙色', '粉色'];
@@ -1054,6 +1060,7 @@
       let state = {
         difficulty: 'easy', board: [], score: 0, moves: 0, history: [], locked: false, gameOver: false, sound: prefs.sound !== false,
         level: 1, levelCleared: false, goalHit: false,
+        startBest: 0, recordNotified: false, warnSecond: Infinity,
         timeLeft: RACE.duration, raceStarted: false, raceTimeUp: false, maxGroup: 0
       };
       let raceTimer = 0;
@@ -1317,13 +1324,17 @@
           state.gameOver = false;
           state.level = modeOf() === 'classic' ? saved.level : 1;
           state.levelCleared = false;
+          // 旧存档没有 startBest：保守地以当前最佳成绩为准，宁可不提示也不误报破纪录。
+          state.startBest = Number.isSafeInteger(saved.startBest) && saved.startBest >= 0 ? saved.startBest : Number(bestScores[saved.difficulty]) || 0;
+          state.recordNotified = state.score > state.startBest;
+          state.warnSecond = Infinity;
           state.goalHit = modeOf() === 'classic' && state.score >= classicGoal(state.level);
           renderAll(false);
           // 兼容旧版本在最后一步落盘后、结算前保存的残局。
           if (!hasMoves(state.board)) finishGame();
         } else if (valid && saved.cleared && modeOf(saved.difficulty) === 'classic') {
           // 上一关已经通关、还没点「下一关」就刷新了：直接进入下一关，分数带过去。
-          startNewGame('classic', true, { level: saved.level + 1, score: saved.score });
+          startNewGame('classic', true, { level: saved.level + 1, score: saved.score, startBest: saved.startBest });
         } else {
           // 没有可续玩的残局时沿用存档里的难度：上一局刚结算就刷新页面，
           // 不该被悄悄丢回 8×8 的简单棋盘。存档损坏时按存档里的难度重开也符合预期。
@@ -1382,6 +1393,9 @@
           : createBoard(config.size, config.colors);
         state.score = carry ? carry.score : 0; state.moves = 0; state.history = []; state.locked = false; state.gameOver = false;
         state.level = carry ? carry.level : 1; state.levelCleared = false; state.goalHit = false;
+        // 记下本局开始时的最佳成绩：经典无尽跨关时沿用整段挑战开始时的数值。
+        state.startBest = carry && Number.isSafeInteger(carry.startBest) && carry.startBest >= 0 ? carry.startBest : Number(bestScores[difficulty]) || 0;
+        state.recordNotified = state.score > state.startBest && state.startBest > 0; state.warnSecond = Infinity;
         state.timeLeft = RACE.duration; state.raceStarted = false; state.raceTimeUp = false; state.maxGroup = 0;
         closeModal();
         renderAll(true);
@@ -1397,13 +1411,10 @@
       function isRace() { return modeOf() === 'race'; }
       function isClassic() { return modeOf() === 'classic'; }
 
-      // 竞速开局：右侧留出几列空位，开局后右侧补给的星星就有地方进场。
+      // 竞速开局：和其他模式一样铺满整个棋盘（右侧不留空列），补给等消除后腾出位置再进场。
       function createRaceBoard(size, colorCount) {
         let board;
-        do {
-          board = createBoard(size, colorCount);
-          for (let c = size - RACE.emptyRightColumns; c < size; c++) for (let r = 0; r < size; r++) board[r][c] = null;
-        } while (!hasMoves(board));
+        do { board = createBoard(size, colorCount); } while (!hasMoves(board));
         return board;
       }
 
@@ -2036,6 +2047,7 @@
           supplyStars(Math.ceil(supply / 2), Math.floor(supply / 2));
           if (state.score > bestScores[state.difficulty]) { bestScores[state.difficulty] = state.score; saveBest(); }
           updateStats();
+          notifyRecordBroken();
           // 时间在这一步动画途中耗尽：这一步是在时限内点下的，算分，然后结算。
           if (state.raceTimeUp) endRace();
           return;
@@ -2052,8 +2064,29 @@
             bestScores[state.difficulty] = state.score; saveBest();
           }
           updateStats();
+          notifyRecordBroken();
           saveGame();
         }
+      }
+
+      // 对局中第一次超过本局开始时的最佳成绩时，明确提示一次（首次游玩、最佳为 0 时不打扰）。
+      function notifyRecordBroken() {
+        if (state.recordNotified || state.startBest <= 0 || state.score <= state.startBest) return;
+        state.recordNotified = true;
+        showToast(`🏆 打破最佳纪录！已超过 ${format(state.startBest)} 分`);
+      }
+
+      // 结算弹窗里的纪录提示：破纪录时用醒目的横幅，没破时明确写出“未破纪录”和差距。
+      function recordBannerHTML(isRecord) {
+        const previous = state.startBest;
+        if (isRecord) {
+          const text = previous > 0
+            ? `比之前的最佳成绩 ${format(previous)} 分提高了 ${format(state.score - previous)} 分`
+            : '这是该模式的第一条成绩，已保存为最佳成绩';
+          return `<div class="record-banner" role="status"><strong>🏆 新纪录！</strong><span>${text}</span></div>`;
+        }
+        if (previous <= 0) return '';
+        return `<div class="record-note" role="status">未破纪录 · 最佳成绩 ${format(previous)} 分，还差 ${format(previous - state.score + 1)} 分</div>`;
       }
 
       function undoMove() {
@@ -2076,13 +2109,13 @@
         // 经典无尽：无路可走时累计得分达到本关目标即过关，否则挑战结束。
         const cleared = isClassic() && state.score >= classicGoal(state.level);
         state.levelCleared = cleared;
-        const previousBest = Number(bestScores[state.difficulty]) || 0;
-        const isRecord = state.score > previousBest;
-        if (isRecord) { bestScores[state.difficulty] = state.score; saveBest(); }
+        // 与本局开始时的最佳成绩比较（对局中 bestScores 会随得分实时刷新，不能拿它判断）。
+        const isRecord = state.score > state.startBest;
+        if (isRecord) { bestScores[state.difficulty] = Math.max(state.score, Number(bestScores[state.difficulty]) || 0); saveBest(); }
         updateStats(); renderBoard(false); saveGame();
         const present = perfect => {
-          if (cleared) { playFinish(true); showLevelClear(remaining, bonus); return; }
-          playFinish(perfect || isRecord);
+          if (cleared) { playFinish(); showLevelClear(remaining, bonus, isRecord); return; }
+          playFinish();
           showResult(remaining, bonus, isRecord);
         };
         if (remaining === 0) {
@@ -2127,7 +2160,7 @@
       function showResult(remaining, bonus, isRecord) {
         const config = CONFIGS[state.difficulty];
         const classic = isClassic();
-        const title = remaining === 0 ? '完美清场!' : isRecord ? '新的最高分!' : classic ? '闯关结束' : '继续加油!';
+        const title = remaining === 0 ? (isRecord ? '完美清场 · 新纪录!' : '完美清场!') : isRecord ? '新的最高分!' : classic ? '闯关结束' : '继续加油!';
         const lead = classic
           ? `没有达到第 ${state.level} 关的目标 ${format(classicGoal(state.level))} 分，这次的无尽挑战到此结束。`
           : remaining === 0 ? '所有星星都被消除了，额外获得清场奖励。' : `没有可消除的星星了，最终剩余 ${remaining} 颗。`;
@@ -2135,6 +2168,7 @@
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="m12 2 2.32 5.05L20 7.7l-4.2 3.83L17 17l-5-2.75L7 17l1.2-5.47L4 7.7l5.68-.65L12 2Z"/></svg></div>
           <h2 id="modalTitle">${title}</h2><p class="modal-lead">${lead}</p>
           <div class="result-score"><span>${classic ? `${config.label}累计得分` : `${config.label}难度得分`}</span><strong>${format(state.score)}</strong></div>
+          ${recordBannerHTML(isRecord)}
           <div class="result-grid">
             <div class="result-item">${classic ? `<span>到达关卡</span><strong>第 ${state.level} 关</strong>` : `<span>消除次数</span><strong>${state.moves}</strong>`}</div>
             <div class="result-item"><span>剩余星星</span><strong>${remaining}</strong></div>
@@ -2150,7 +2184,7 @@
         $('[data-action="again"]', els.modal).addEventListener('click', () => startNewGame(state.difficulty, true));
       }
 
-      function showLevelClear(remaining, bonus) {
+      function showLevelClear(remaining, bonus, isRecord = false) {
         const next = state.level + 1;
         const lead = remaining === 0
           ? '所有星星都被消除了，获得满额清场奖励。'
@@ -2159,6 +2193,7 @@
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="m12 2 2.32 5.05L20 7.7l-4.2 3.83L17 17l-5-2.75L7 17l1.2-5.47L4 7.7l5.68-.65L12 2Z"/></svg></div>
           <h2 id="modalTitle">第 ${state.level} 关完成!</h2><p class="modal-lead">${lead}</p>
           <div class="result-score"><span>累计得分</span><strong>${format(state.score)}</strong></div>
+          ${isRecord ? recordBannerHTML(true) : ''}
           <div class="result-grid">
             <div class="result-item"><span>本关目标</span><strong>${format(classicGoal(state.level))}</strong></div>
             <div class="result-item"><span>收尾奖励</span><strong>+${format(bonus)}</strong></div>
@@ -2167,7 +2202,7 @@
           <div class="modal-actions"><button class="filled-button" data-action="next">进入第 ${next} 关</button></div>
         `, false);
         $('[data-action="next"]', els.modal).addEventListener('click', () =>
-          startNewGame('classic', true, { level: next, score: state.score }));
+          startNewGame('classic', true, { level: next, score: state.score, startBest: state.startBest }));
       }
 
       // ===== 竞速模式 =====
@@ -2179,6 +2214,7 @@
         state.timeLeft = RACE.duration;
         raceLastTick = performance.now();
         raceSupplyClock = 0;
+        state.warnSecond = Infinity;
         raceTimer = setInterval(raceLoop, RACE.loopMs);
         renderRaceTime();
       }
@@ -2195,6 +2231,11 @@
         if (state.gameOver || document.hidden || !els.modalLayer.hidden) return;
         state.timeLeft = Math.max(0, state.timeLeft - dt);
         renderRaceTime();
+        // 最后 10 秒：每进入新的一秒响一声警示音（暂停 / 弹窗期间上面已 return，不会响）。
+        if (state.timeLeft > 0 && state.timeLeft <= RACE.urgentMs) {
+          const second = Math.ceil(state.timeLeft / 1000);
+          if (second < state.warnSecond) { state.warnSecond = second; playRaceWarning(second); }
+        }
         if (state.timeLeft <= 0) {
           state.raceTimeUp = true;
           stopRaceClock();
@@ -2333,12 +2374,11 @@
         state.locked = false;
         stopRaceClock();
         state.timeLeft = 0;
-        const previousBest = Number(bestScores[state.difficulty]) || 0;
-        const isRecord = state.score > previousBest;
-        if (isRecord) { bestScores[state.difficulty] = state.score; saveBest(); }
+        const isRecord = state.score > state.startBest;
+        if (isRecord) { bestScores[state.difficulty] = Math.max(state.score, Number(bestScores[state.difficulty]) || 0); saveBest(); }
         clearPreview();
         updateStats(); syncBoardInteractionState(); saveGame();
-        playFinish(isRecord);
+        playFinish();
         if (isRecord) celebrate();
         showRaceResult(isRecord);
       }
@@ -2347,8 +2387,9 @@
         const config = CONFIGS[state.difficulty];
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M15 1H9v2h6V1Zm-4 13h2V8h-2v6Zm8.03-6.61 1.42-1.42a10.1 10.1 0 0 0-1.41-1.41l-1.42 1.42A8.96 8.96 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61ZM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7Z"/></svg></div>
-          <h2 id="modalTitle">${isRecord ? '新的最高分!' : '时间到!'}</h2><p class="modal-lead">${RACE.duration / 1000} 秒结束，看看这一局能拿多少分。</p>
+          <h2 id="modalTitle">${isRecord ? '时间到 · 新纪录!' : '时间到!'}</h2><p class="modal-lead">${RACE.duration / 1000} 秒结束，看看这一局能拿多少分。</p>
           <div class="result-score"><span>${config.label}得分</span><strong>${format(state.score)}</strong></div>
+          ${recordBannerHTML(isRecord)}
           <div class="result-grid">
             <div class="result-item"><span>消除次数</span><strong>${state.moves}</strong></div>
             <div class="result-item"><span>最大一次消除</span><strong>${state.maxGroup}</strong></div>
@@ -2400,6 +2441,7 @@
         $('[data-action="confirm"]', els.modal).addEventListener('click', () => {
           // 按 CONFIGS 生成空成绩表，新增难度时不会漏清一项。
           bestScores = Object.fromEntries(Object.keys(CONFIGS).map(key => [key, 0]));
+          state.startBest = 0; state.recordNotified = state.score > 0;
           saveBest(); updateStats(); closeModal(); showToast('最佳成绩已清除');
         });
       }
@@ -2482,7 +2524,7 @@
         // 竞速是一场限时赛，不存盘续玩：只记住模式，刷新后开一局新的竞速（还没开始计时）。
         const payload = isRace()
           ? { difficulty: state.difficulty, gameOver: true }
-          : { difficulty: state.difficulty, board: state.board, score: state.score, moves: state.moves, gameOver: state.gameOver, ...(isClassic() ? { level: state.level, cleared: state.levelCleared } : {}) };
+          : { difficulty: state.difficulty, board: state.board, score: state.score, moves: state.moves, gameOver: state.gameOver, startBest: state.startBest, ...(isClassic() ? { level: state.level, cleared: state.levelCleared } : {}) };
         try { localStorage.setItem(STORAGE.game, JSON.stringify(payload)); } catch (_) {}
       }
 
@@ -2700,10 +2742,21 @@
         playTone(pitch * 1.52, .065, 'triangle', .027, .008);
       }
 
-      function playFinish(success) {
+      // 结束音只有一种：音调向上的四音（无论是否破纪录、是否通关）。
+      function playFinish() {
         if (!state.sound) return;
-        const notes = success ? [523,659,784,1046] : [392,349,294];
-        notes.forEach((n,i) => playTone(n, .18, 'sine', .075, i * .12));
+        [523, 659, 784, 1046].forEach((n, i) => playTone(n, .18, 'sine', .075, i * .12));
+      }
+
+      // 竞速最后 10 秒的警示音：每秒一声短促的“嘀”，最后 3 秒变成更高、更急的双响。
+      function playRaceWarning(secondsLeft) {
+        if (!state.sound) return;
+        if (secondsLeft > 3) {
+          playTone(988, .09, 'square', .035);
+        } else {
+          playTone(1319, .09, 'square', .045);
+          playTone(1319, .09, 'square', .045, .14);
+        }
       }
       // 所有计时器和常量初始化后再启动，恢复残局时可能直接打开结算弹窗。
       initAppearance();
