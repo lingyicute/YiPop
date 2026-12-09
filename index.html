@@ -1198,7 +1198,7 @@
         els.difficultyOptions.addEventListener('click', e => {
           const button = e.target.closest('[data-difficulty]');
           if (!button || button.dataset.difficulty === state.difficulty) return;
-          startNewGame(button.dataset.difficulty, true);
+          requestStart(button.dataset.difficulty, true);
         });
         els.difficultyOptions.addEventListener('keydown', e => {
           const buttons = $$('.difficulty-button', els.difficultyOptions);
@@ -1209,7 +1209,7 @@
           const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 :
             (index + delta + buttons.length) % buttons.length;
           buttons[next].focus();
-          if (buttons[next].dataset.difficulty !== state.difficulty) startNewGame(buttons[next].dataset.difficulty, true);
+          if (buttons[next].dataset.difficulty !== state.difficulty) requestStart(buttons[next].dataset.difficulty, true);
         });
 
         els.board.addEventListener('animationend', e => {
@@ -1418,20 +1418,21 @@
         return createBoard(size, colorCount); // createBoard 已保证至少有一步可走
       }
 
-      function requestRestart() {
-        // 经典无尽推进到第 2 关以后，一键重开会丢掉整条进度，先确认。
-        if (isClassic() && state.level > 1 && !state.gameOver) {
-          openModal(`
-            <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.45 5.08l1.86.74A6 6 0 1 0 8.1 7.35L11 10.25H4V3.3l2.68 2.68A7.96 7.96 0 0 1 12 4Z"/></svg></div>
-            <h2 id="modalTitle">重新开始经典无尽？</h2><p class="modal-lead">当前已进行到第 ${state.level} 关，累计 ${format(state.score)} 分。重新开始会回到第 1 关，分数清零。</p>
-            <div class="modal-actions"><button class="text-button" data-action="cancel">继续当前进度</button><button class="filled-button" data-action="confirm">重新开始</button></div>
-          `);
-          $('[data-action="cancel"]', els.modal).addEventListener('click', closeModal);
-          $('[data-action="confirm"]', els.modal).addEventListener('click', () => startNewGame(state.difficulty, true));
-          return;
-        }
-        startNewGame(state.difficulty, true);
+      // 重开与切换模式共用同一道确认：经典无尽推进到第 2 关以后，任何会丢掉整条进度的操作都要先确认。
+      function requestStart(difficulty, switching = false) {
+        if (!(isClassic() && state.level > 1 && !state.gameOver)) { startNewGame(difficulty, true); return; }
+        const title = switching ? '切换模式？' : '重新开始经典无尽？';
+        const tail = switching ? '切换后当前进度会丢失。' : '重新开始会回到第 1 关，分数清零。';
+        openModal(`
+          <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.45 5.08l1.86.74A6 6 0 1 0 8.1 7.35L11 10.25H4V3.3l2.68 2.68A7.96 7.96 0 0 1 12 4Z"/></svg></div>
+          <h2 id="modalTitle">${title}</h2><p class="modal-lead">当前已进行到第 ${state.level} 关，累计 ${format(state.score)} 分。${tail}</p>
+          <div class="modal-actions"><button class="text-button" data-action="cancel">继续当前进度</button><button class="filled-button" data-action="confirm">${switching ? '切换' : '重新开始'}</button></div>
+        `);
+        $('[data-action="cancel"]', els.modal).addEventListener('click', closeModal);
+        $('[data-action="confirm"]', els.modal).addEventListener('click', () => startNewGame(difficulty, true));
       }
+
+      function requestRestart() { requestStart(state.difficulty); }
 
       function createBoard(size, colorCount) {
         let board;
@@ -1776,24 +1777,8 @@
         return prefersReducedMotion() ? 0 : 45;
       }
 
-      function findGroup(board, row, col) {
-        const target = board[row]?.[col];
-        if (target === null || target === undefined) return [];
-        const size = board.length;
-        const group = [];
-        const stack = [[row, col]];
-        const seen = new Set([`${row},${col}`]);
-        while (stack.length) {
-          const [r, c] = stack.pop(); group.push([r, c]);
-          [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([nr,nc]) => {
-            const key = `${nr},${nc}`;
-            if (nr >= 0 && nr < size && nc >= 0 && nc < size && !seen.has(key) && board[nr][nc] === target) {
-              seen.add(key); stack.push([nr,nc]);
-            }
-          });
-        }
-        return group;
-      }
+      // 相连同色星星（不含对角）；与连锁爆炸共用同一次广度优先遍历，规则只有一份实现。
+      function findGroup(board, row, col) { return findExplosionOrder(board, row, col); }
 
       function findExplosionOrder(board, row, col) {
         const target = board[row]?.[col];
