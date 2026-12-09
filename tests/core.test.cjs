@@ -86,7 +86,7 @@ test('race supply never breaks gravity/left-packing over 2000 random steps', () 
   const size = 8;
   const board = game.createRaceBoard(size, 5);
   assert.ok(game.hasMoves(board));
-  assert.deepEqual(plain(game.columnHeights(board)).slice(-2), [0, 0]); // 开局右侧留空
+  assert.ok(plain(game.columnHeights(board)).every(h => h === size)); // 开局铺满，右侧不留空列
   for (let step = 0; step < 2000; step++) {
     const from = Math.random() < .5 ? 'right' : 'top';
     const cell = game.pickSupplyCell(board, from);
