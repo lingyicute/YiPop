@@ -2160,7 +2160,7 @@
       function showResult(remaining, bonus, isRecord) {
         const config = CONFIGS[state.difficulty];
         const classic = isClassic();
-        const title = remaining === 0 ? (isRecord ? '完美清场 · 新纪录!' : '完美清场!') : isRecord ? '新的最高分!' : classic ? '闯关结束' : '继续加油!';
+        const title = remaining === 0 ? (isRecord ? '完美清场 · 新纪录!' : '完美清场!') : isRecord ? '太棒啦!' : classic ? '闯关结束' : '继续加油!';
         const lead = classic
           ? `没有达到第 ${state.level} 关的目标 ${format(classicGoal(state.level))} 分，这次的无尽挑战到此结束。`
           : remaining === 0 ? '所有星星都被消除了，额外获得清场奖励。' : `没有可消除的星星了，最终剩余 ${remaining} 颗。`;
