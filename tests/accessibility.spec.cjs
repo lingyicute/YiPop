@@ -123,7 +123,7 @@ test('replacing a closing modal cannot be hidden by the old close callback', asy
   await page.locator('.tile').first().evaluate(tile => tile.click());
   await page.clock.runFor(500);
   await expect(page.locator('#modalLayer')).toBeVisible();
-  await expect(page.locator('#modalTitle')).toHaveText('完美清场!');
+  await expect(page.locator('#modalTitle')).toHaveText(/^完美清场/);
   expect(await page.locator('main').evaluate(el => el.inert)).toBe(true);
   await page.locator('[data-action="close"]').evaluate(b => b.click());
   await page.clock.runFor(500);

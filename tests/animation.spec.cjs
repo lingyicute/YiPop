@@ -354,6 +354,7 @@ for (const [stage, elapsed] of [['fall', 500], ['column shift', 950]]) {
     expect(await page.locator('#board').getAttribute('aria-busy')).toBe('true');
     await page.locator('#undoButton').evaluate(button => button.click());
     await page.clock.runFor(2000);
-    expect(await readGame(page)).toEqual(savedGame(board));
+    // 存档会记录本局开始时的最佳成绩（startBest），用于破纪录判断。
+    expect(await readGame(page)).toEqual(savedGame(board, { startBest: 0 }));
   });
 }
