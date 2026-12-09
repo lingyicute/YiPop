@@ -59,7 +59,7 @@ Popstar games are deceptively simple — until you actually try to write one. Mo
   - **Mechanical score reel** — the live score readouts roll up digit by digit like an odometer, carrying right to left, while screen readers keep the exact formatted number.
   - **Finale sweep** — when no move remains, the leftover stars detonate column by column from the right edge before the result screen arrives.
   - **Leftover bonus** — finishing with fewer than 10 stars left pays a bonus (2000 − n²×20), so it pays to plan the endgame.
-  - **Undo** (`Z`) and **instant restart** (`R`), both one keystroke away.
+  - **Undo** (`Z`) and **restart** (`R`), both one keystroke away. Restarting — or switching difficulty/mode — asks for confirmation whenever the current run has progress to lose (any mode, any level); an untouched board or a finished game starts immediately.
 
 - **🔊 Sound Without Audio Files**
   - Effects are **synthesised at runtime** with the Web Audio API — pitch and duration scale with the size of the group you pop.
@@ -205,3 +205,4 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 ```
+

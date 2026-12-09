@@ -1418,17 +1418,40 @@
         return createBoard(size, colorCount); // createBoard 已保证至少有一步可走
       }
 
-      // 重开与切换模式共用同一道确认：经典无尽推进到第 2 关以后，任何会丢掉整条进度的操作都要先确认。
+      // ===== 丢进度确认 =====
+      // 重开与切换模式共用同一道确认，与模式、难度、关卡无关：只要这一局还有进度可丢，
+      // 就先问一句。已有得分 / 已消除过 / 消除动画正在播放 / 竞速已开始计时 / 经典无尽已晋级，
+      // 任何一条成立都算有进度；刚开的空棋盘和已经结算的对局没有东西可丢，直接开始。
+      function hasProgress() {
+        return !state.gameOver &&
+          (state.moves > 0 || state.score > 0 || state.level > 1 || state.locked || state.raceStarted);
+      }
+
+      function progressSummary() {
+        const score = format(state.score);
+        if (isClassic()) return `当前已进行到第 ${state.level} 关，累计 ${score} 分。`;
+        if (isRace()) return `本局竞速已得 ${score} 分，计时会随之中止。`;
+        return `当前${CONFIGS[state.difficulty].label}难度已得 ${score} 分，已消除 ${state.moves} 次。`;
+      }
+
       function requestStart(difficulty, switching = false) {
-        if (!(isClassic() && state.level > 1 && !state.gameOver)) { startNewGame(difficulty, true); return; }
-        const title = switching ? '切换模式？' : '重新开始经典无尽？';
-        const tail = switching ? '切换后当前进度会丢失。' : '重新开始会回到第 1 关，分数清零。';
+        if (!hasProgress()) { startNewGame(difficulty, true); return; }
+        const current = CONFIGS[state.difficulty];
+        const title = switching ? '切换模式？' : `重新开始${current.label}？`;
+        const tail = switching
+          ? `切换到${CONFIGS[difficulty].label}后，当前进度会丢失。`
+          : isClassic() ? '重新开始会回到第 1 关，分数清零。' : '重新开始会清空当前棋盘，分数清零。';
         openModal(`
           <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.45 5.08l1.86.74A6 6 0 1 0 8.1 7.35L11 10.25H4V3.3l2.68 2.68A7.96 7.96 0 0 1 12 4Z"/></svg></div>
-          <h2 id="modalTitle">${title}</h2><p class="modal-lead">当前已进行到第 ${state.level} 关，累计 ${format(state.score)} 分。${tail}</p>
+          <h2 id="modalTitle">${title}</h2><p class="modal-lead">${progressSummary()}${tail}</p>
           <div class="modal-actions"><button class="text-button" data-action="cancel">继续当前进度</button><button class="filled-button" data-action="confirm">${switching ? '切换' : '重新开始'}</button></div>
         `);
-        $('[data-action="cancel"]', els.modal).addEventListener('click', closeModal);
+        $('[data-action="cancel"]', els.modal).addEventListener('click', () => {
+          // 方向键切换时焦点已先移到目标按钮；取消后把焦点放回仍然选中的那一项，
+          // 保持单选组「焦点 = 选中项」的约定。
+          if (switching) lastFocusedBeforeModal = $('.difficulty-button.active', els.difficultyOptions);
+          closeModal();
+        });
         $('[data-action="confirm"]', els.modal).addEventListener('click', () => startNewGame(difficulty, true));
       }
 
@@ -2031,8 +2054,11 @@
         if (removedCount >= 8) showComboCenter(`${removedCount} 颗连锁爆炸`, '太棒了!');
         if (isRace()) {
           // 竞速永远不会「无路可走」：每次消除后立刻从上方和右侧补给，并保证棋盘上至少有一步可走。
-          const supply = Math.min(removedCount, RACE.popSupplyCap);
-          supplyStars(Math.ceil(supply / 2), Math.floor(supply / 2));
+          // 时间已到的这一步只算分，不再补给：结算前棋盘不该再冒出新星星。
+          if (!state.raceTimeUp) {
+            const supply = Math.min(removedCount, RACE.popSupplyCap);
+            supplyStars(Math.ceil(supply / 2), Math.floor(supply / 2));
+          }
           if (state.score > bestScores[state.difficulty]) { bestScores[state.difficulty] = state.score; saveBest(); }
           updateStats();
           notifyRecordBroken();
@@ -2354,7 +2380,7 @@
 
       // 补给会改变悬停位置下的星星组：刷新预览，避免显示的 +N 与实际点击不符。
       function refreshPreview() {
-        if (!hoverCell || state.locked || state.gameOver) return;
+        if (!hoverCell || state.locked || state.gameOver || state.raceTimeUp) return;
         if (tileAt(hoverCell.row, hoverCell.col)) previewGroup(hoverCell.row, hoverCell.col);
         else clearPreview();
       }
@@ -2757,3 +2783,4 @@
   </script>
 </body>
 </html>
+

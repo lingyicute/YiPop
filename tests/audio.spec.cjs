@@ -54,5 +54,6 @@ test('finished tones release their audio graph connections', async ({ page }) =>
 test('restarting stops sounds from the old action', async ({ page }) => {
   await soundingGame(page);
   await page.locator('#restartButton').click();
+  await page.locator('[data-action="confirm"]').click();
   expect(await page.evaluate(() => tones.length > 0 && tones.every(t => t.stops.includes(0)))).toBe(true);
 });

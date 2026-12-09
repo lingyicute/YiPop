@@ -58,10 +58,11 @@ for (const action of ['undo', 'restart', 'difficulty']) {
     if (action === 'undo') {
       expect(await page.locator('#undoButton').isEnabled()).toBe(true);
       await page.locator('#undoButton').evaluate(button => button.click());
-    } else if (action === 'restart') {
-      await page.locator('#restartButton').evaluate(button => button.click());
     } else {
-      await page.locator('[data-difficulty="expert"]').evaluate(button => button.click());
+      // 消除动画进行中就是「有进度」：重开 / 切换都要先确认，确认后才取消动画。
+      if (action === 'restart') await page.locator('#restartButton').evaluate(button => button.click());
+      else await page.locator('[data-difficulty="expert"]').evaluate(button => button.click());
+      await page.locator('[data-action="confirm"]').evaluate(button => button.click());
     }
     const snapshot = await readGame(page);
     expect(await page.locator('.particle, .blast-ring, .score-float').count()).toBe(0);
