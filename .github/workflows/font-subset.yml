@@ -1,0 +1,54 @@
+name: Font Subsetting
+
+# 自动更新内嵌的 Nebulove 字体子集：页面正文或子集脚本变更时重新生成，
+# 有差异才提交回仓库。提交由 GITHUB_TOKEN 完成，不会再次触发本工作流。
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "scripts/subset_font.py"
+      - ".github/workflows/font-subset.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: font-subset-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  subset-font:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install fonttools brotli
+
+      - name: Generate font subset
+        run: |
+          python3 scripts/subset_font.py
+
+      - name: Commit font updates
+        env:
+          COMMIT_NAME: ${{ github.actor }}
+          COMMIT_EMAIL: ${{ github.event.pusher.email || format('{0}@users.noreply.github.com', github.actor) }}
+        run: |
+          git add "index.html"
+          if git diff --cached --quiet; then
+            echo "No font changes detected."
+            exit 0
+          fi
+          git config user.name "$COMMIT_NAME"
+          git config user.email "$COMMIT_EMAIL"
+          git commit -m "perf: 更新 Nebulove 字体子集"
+          git push
