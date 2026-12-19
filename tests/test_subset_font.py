@@ -46,6 +46,14 @@ class FontTests(unittest.TestCase):
         after = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.root.iterdir()}
         self.assertEqual(before, after)
 
+    def test_locates_font_once_per_run(self):
+        for args in (('--check',), (), ()):
+            with self.subTest(args=args), patch.object(
+                font_script, 'find_font_face', wraps=font_script.find_font_face
+            ) as locate:
+                self.run_main(*args)
+                locate.assert_called_once()
+
     def test_repeated_generation_is_byte_identical(self):
         self.run_main()
         first = self.html.read_bytes()
@@ -59,6 +67,20 @@ class FontTests(unittest.TestCase):
         self.run_main()
         self.assertIn(other, self.html.read_text())
         self.assertNotIn('url(old)', self.html.read_text())
+
+    def test_similar_family_is_not_a_replacement_target(self):
+        other = '@font-face { font-family: "Nebulove Mono"; src: url(other); }'
+        self.html.write_text('<style>' + other + '</style>')
+        before = self.html.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.run_main()
+        self.assertEqual(self.html.read_bytes(), before)
+
+    def test_last_family_declaration_without_semicolon(self):
+        other = '@font-face{font-family:NotNebulove;}'
+        target = '@font-face{src:url(old);font-family:Nebulove}'
+        html = '<style>' + other + target + '</style>'
+        self.assertEqual(font_script.find_font_face(html).group(), target)
 
     def test_generated_face_never_requests_remote_fonts(self):
         self.run_main()

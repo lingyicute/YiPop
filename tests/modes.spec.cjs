@@ -6,6 +6,19 @@ const classicSave = (level, score) => {
   return savedGame(board, { difficulty: 'classic', level, score, moves: 0, startBest: 0 });
 };
 
+test('Escape restores the selected mode after keyboard navigation', async ({ page }) => {
+  await seed(page, classicSave(2, 1000));
+  const selected = page.locator('[data-difficulty="classic"]');
+  const before = await readGame(page);
+  await selected.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#modalLayer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modalLayer')).toBeHidden();
+  await expect(selected).toBeFocused();
+  expect(await readGame(page)).toEqual(before);
+});
+
 test('switching away from classic level 2+ asks for confirmation and can be cancelled', async ({ page }) => {
   await seed(page, classicSave(2, 1000));
   await page.locator('[data-difficulty="easy"]').click();

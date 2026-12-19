@@ -1445,13 +1445,14 @@
           <h2 id="modalTitle">${title}</h2><p class="modal-lead">${progressSummary()}${tail}</p>
           <div class="modal-actions"><button class="text-button" data-action="cancel">继续当前进度</button><button class="filled-button" data-action="confirm">${switching ? '切换' : '重新开始'}</button></div>
         `);
-        $('[data-action="cancel"]', els.modal).addEventListener('click', () => {
-          // 方向键切换时焦点已先移到目标按钮；取消后把焦点放回仍然选中的那一项，
-          // 保持单选组「焦点 = 选中项」的约定。
-          if (switching) lastFocusedBeforeModal = $('.difficulty-button.active', els.difficultyOptions);
-          closeModal();
+        // 方向键已移到候选项。所有取消路径（包括 Esc）都应回到当前选项。
+        const candidate = lastFocusedBeforeModal;
+        if (switching) lastFocusedBeforeModal = $('.difficulty-button.active', els.difficultyOptions);
+        $('[data-action="cancel"]', els.modal).addEventListener('click', closeModal);
+        $('[data-action="confirm"]', els.modal).addEventListener('click', () => {
+          if (switching) lastFocusedBeforeModal = candidate;
+          startNewGame(difficulty, true);
         });
-        $('[data-action="confirm"]', els.modal).addEventListener('click', () => startNewGame(difficulty, true));
       }
 
       function requestRestart() { requestStart(state.difficulty); }

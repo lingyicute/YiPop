@@ -26,7 +26,10 @@ DEFAULT_HTML = str(HERE.parent / "index.html")
 ASCII = {chr(c) for c in range(32, 127)}
 PUNCT = set("：，。！？；‘’“”（）【】—…·《》×＝÷＋－、")
 FONT_FACE_RE = re.compile(r'@font-face\s*\{[^}]*\}', re.S | re.I)
-FAMILY_RE = re.compile(r"font-family\s*:[^;]*Nebulove[^;]*;", re.I)
+FAMILY_RE = re.compile(
+    r'''[{;]\s*font-family\s*:\s*(["']?)Nebulove\1\s*(?=[;}])''',
+    re.I,
+)
 GENERATED_COMMENT_RE = re.compile(
     r'/\* ===== Nebulove 子集（内嵌，离线可用）=====(?:(?!\*/).)*\*/\s*$', re.S
 )
@@ -122,13 +125,13 @@ def make_font_face(data, covered, source_size, mode):
     )
 
 
-def replace_font_face(html, new_face):
+def split_font_face(html):
     face = find_font_face(html)
     prefix = html[:face.start()]
     # 同时清理旧版脚本反复运行后累积的生成注释，不触碰其他字体。
     while (comment := GENERATED_COMMENT_RE.search(prefix)):
         prefix = prefix[:comment.start()]
-    return prefix + new_face + html[face.end():]
+    return prefix, html[face.end():]
 
 
 def atomic_write(path, content):
@@ -162,9 +165,9 @@ def main():
     path = Path(args.html).resolve()
     try:
         html = path.read_text(encoding="utf-8")
-        find_font_face(html)
+        prefix, suffix = split_font_face(html)
         extra = Path(args.extra_chars).read_text(encoding="utf-8") if args.extra_chars else ""
-        chars = collect_chars(replace_font_face(html, ""), all_text=args.all_text, extra=extra)
+        chars = collect_chars(prefix + suffix, all_text=args.all_text, extra=extra)
         mode = "全文本" if args.all_text else "可渲染文本"
         print(f"需要保留的字符：{len(chars)} 个（{mode}）")
 
@@ -184,7 +187,7 @@ def main():
         if args.check:
             print("--check：未写入页面或子集文件。")
             return
-        updated = replace_font_face(html, make_font_face(data, covered, source_size, mode))
+        updated = prefix + make_font_face(data, covered, source_size, mode) + suffix
         if updated == html:
             print("页面已经是目标内容，未改动。")
             return
